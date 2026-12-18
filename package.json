@@ -1,0 +1,59 @@
+{
+  "name": "@seopul/node-sdk",
+  "version": "0.3.0",
+  "description": "Official SEOPul Node.js SDK for Auto Guest Post, Textlinks, and Webhooks (Express, Connect, HTTP, Web Fetch).",
+  "license": "MIT",
+  "author": "SEOPul <support@seopul.com>",
+  "homepage": "https://docs.seopul.com/publisher/domain-integration",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AdPulHQ/seopul-node-sdk.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AdPulHQ/seopul-node-sdk/issues"
+  },
+  "keywords": [
+    "seopul",
+    "sdk",
+    "guest-post",
+    "textlink",
+    "webhook",
+    "seo",
+    "express",
+    "nextjs"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md",
+    "VERSION"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "test:contract-unit": "node --test tests/contract/mock-seopul-api.test.mjs",
+    "package:zip": "bash scripts/package-zip.sh"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}

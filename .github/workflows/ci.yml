@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Node.js ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['18', '20', '22']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Install dependencies, build, typecheck, and test
+        run: |
+          npm ci
+          npm run build
+          npm run typecheck
+          npm test
+          npm run test:contract-unit
+
+      - name: Run HTTP contract conformance suite
+        env:
+          SEOPUL_DOMAIN_KEY: ci-node-domain-key-12345
+          SEOPUL_WEBHOOK_TOKEN: ci-node-webhook-token-1234567890a
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+
+          node tests/contract/mock-seopul-api.mjs --port 18788 --domain-key "$SEOPUL_DOMAIN_KEY" &
+          MOCK_PID=$!
+
+          node --input-type=module -e '
+            import http from "node:http";
+            import { createSeopulHandler } from "./dist/index.js";
+            const handler = createSeopulHandler({
+              domainKey: process.env.SEOPUL_DOMAIN_KEY,
+              prefixPath: "/gposts",
+              apiBaseUrl: "http://127.0.0.1:18788",
+              cacheTtlSeconds: 60,
+              webhookToken: process.env.SEOPUL_WEBHOOK_TOKEN,
+            });
+            const server = http.createServer(async (req, res) => {
+              const handled = await handler(req, res);
+              if (!handled && !res.writableEnded) {
+                res.writeHead(404, { "Content-Type": "text/plain" });
+                res.end("host-app-passthrough");
+              }
+            });
+            server.listen(18082, "127.0.0.1");
+          ' &
+          APP_PID=$!
+
+          trap 'kill $APP_PID $MOCK_PID 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18788/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.2
+          done
+          sleep 0.5
+
+          node tests/contract/run-contract.mjs \
+            --target http://127.0.0.1:18082 \
+            --prefix /gposts \
+            --domain-key "$SEOPUL_DOMAIN_KEY" \
+            --platform nodejs \
+            --version "$VERSION" \
+            --api-base-url http://127.0.0.1:18788 \
+            --webhook-token "$SEOPUL_WEBHOOK_TOKEN"
